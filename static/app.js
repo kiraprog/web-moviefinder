@@ -36,29 +36,49 @@ function renderQueries(qs) {
 function renderHits(hits) {
   const el = document.getElementById("hits");
   el.innerHTML = "";
+
   if (!hits?.length) {
     el.innerHTML = "<div class='help'>Ничего не найдено по текущим фильтрам.</div>";
     return;
   }
+
   for (const h of hits) {
     const div = document.createElement("div");
     div.className = "hit";
+
+    const thumb = h.thumb
+      ? `<a class="thumb" href="${h.url}" target="_blank" rel="noopener">
+           <img src="${h.thumb}" alt="thumbnail">
+         </a>`
+      : "";
+
     div.innerHTML = `
-      <div class="t">${h.title}</div>
-      <div class="pillrow">
-        <span class="pill">${h.channel}</span>
-        <span class="pill">${Number(h.subs).toLocaleString()} subs</span>
-        <span class="pill">${Number(h.views).toLocaleString()} views</span>
-        <span class="pill">ratio ${Number(h.ratio).toFixed(2)}×</span>
-        <span class="pill">${h.minutes} min</span>
-        <span class="pill">${h.ageDays}d</span>
+      <div class="hitGrid">
+        ${thumb}
+        <div class="hitBody">
+          <div class="t"><a href="${h.url}" target="_blank" rel="noopener">${h.title}</a></div>
+
+          <ul class="metaList">
+            <li><b>Channel:</b> ${h.channel || "—"}</li>
+            <li><b>Subs:</b> ${Number(h.subs).toLocaleString()}</li>
+            <li><b>Views:</b> ${Number(h.views).toLocaleString()}</li>
+            <li><b>Ratio:</b> ${Number(h.ratio).toFixed(2)}×</li>
+            <li><b>Duration:</b> ${h.minutes} min</li>
+            <li><b>Age:</b> ${h.ageDays}d</li>
+            <li><b>Published:</b> ${h.publishedAt || "—"}</li>
+          </ul>
+
+          <div class="openRow">
+            <a class="openLink" href="${h.url}" target="_blank" rel="noopener">Open video →</a>
+          </div>
+        </div>
       </div>
-      <div class="m">Published: ${h.publishedAt || "—"}</div>
-      <div><a href="${h.url}" target="_blank" rel="noopener">Open video →</a></div>
     `;
+
     el.appendChild(div);
   }
 }
+
 
 
 function fillSettings(s) {

@@ -222,16 +222,30 @@ async def run_search(api_key: str, queries: List[str], s: Settings) -> Tuple[Lis
                 continue
 
             views_per_day = views / age_days
+            thumbs = (sn.get("thumbnails") or {})
+            thumb = (
+                (thumbs.get("maxres") or {}).get("url")
+                or (thumbs.get("standard") or {}).get("url")
+                or (thumbs.get("high") or {}).get("url")
+                or (thumbs.get("medium") or {}).get("url")
+                or (thumbs.get("default") or {}).get("url")
+            )
+
             hits.append({
                 "video_id": vid,
                 "url": f"https://www.youtube.com/watch?v={vid}",
                 "title": title,
                 "channel": sn.get("channelTitle", ""),
                 "publishedAt": sn.get("publishedAt", ""),
-                "subs": subs, "views": views, "ratio": ratio,
-                "viewsPerDay": views_per_day, "ageDays": age_days,
+                "thumb": thumb,
+                "subs": subs,
+                "views": views,
+                "ratio": ratio,
+                "viewsPerDay": views_per_day,
+                "ageDays": age_days,
                 "minutes": int(duration_sec // 60),
             })
+
 
         score_sort(hits, s.scoring_mode)
         dbg["near_misses"].sort(key=lambda x: x["ratio"], reverse=True)

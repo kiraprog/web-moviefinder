@@ -1,0 +1,13 @@
+# env / secrets
+.env
+
+# python
+.venv/
+__pycache__/
+*.pyc
+
+# db
+*.sqlite3
+
+# misc
+.DS_Store

@@ -381,6 +381,64 @@
 
     /* Small utility */
     .sp{ height: 8px; }
+    .hitGrid{
+  display:grid;
+  grid-template-columns: 180px 1fr;
+  gap: 12px;
+  align-items: start;
+}
+@media (max-width: 720px){
+  .hitGrid{ grid-template-columns: 1fr; }
+}
+
+.thumb{
+  display:block;
+  border-radius: 14px;
+  overflow:hidden;
+  border: 1px solid var(--stroke);
+  background: rgba(0,0,0,.10);
+}
+.thumb img{
+  display:block;
+  width:100%;
+  height:auto;
+}
+
+.hitBody .t a{
+  text-decoration: none;
+}
+.hitBody .t a:hover{
+  text-decoration: underline;
+}
+
+.metaList{
+  margin: 10px 0 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.metaList li{
+  margin: 6px 0;
+}
+.metaList b{
+  color: var(--text);
+  font-weight: 600;
+}
+
+.openRow{ margin-top: 10px; }
+.openLink{
+  display:inline-flex;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--stroke);
+  background: rgba(0,0,0,.06);
+}
+.openLink:hover{
+  border-color: var(--stroke2);
+  background: rgba(0,0,0,.10);
+  text-decoration: none;
+}
+
   </style>
 </head>
 

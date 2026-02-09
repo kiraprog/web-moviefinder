@@ -1,0 +1,580 @@
+diff --git a/core/db.py b/core/db.py
+index 1111111..2222222 100644
+--- a/core/db.py
++++ b/core/db.py
+@@ -1,10 +1,15 @@
+ import os
+ import aiosqlite
++import json
++from datetime import datetime, timezone
+ 
+ DB_PATH = os.environ.get("DB_PATH", "app.sqlite3")
+ 
+ CREATE_SQL = """
+ PRAGMA foreign_keys = ON;
+@@ -33,6 +38,14 @@ CREATE TABLE IF NOT EXISTS seen (
+     FOREIGN KEY(chat_id) REFERENCES chats(chat_id) ON DELETE CASCADE
+ );
++
++CREATE TABLE IF NOT EXISTS presets (
++    chat_id INTEGER NOT NULL,
++    name TEXT NOT NULL,
++    payload_json TEXT NOT NULL,
++    created_at TEXT NOT NULL,
++    PRIMARY KEY (chat_id, name),
++    FOREIGN KEY(chat_id) REFERENCES chats(chat_id) ON DELETE CASCADE
++);
+ """
+ 
+ async def init_db():
+@@ -96,6 +109,32 @@ async def get_queries(chat_id: int):
+         rows = await cur.fetchall()
+         return [r[0] for r in rows]
+ 
++async def set_queries(chat_id: int, queries: list[str]) -> int:
++    cleaned = []
++    seen = set()
++    for q in queries or []:
++        q = (q or "").strip()
++        if not q or q.startswith("/"):
++            continue
++        if q in seen:
++            continue
++        cleaned.append(q)
++        seen.add(q)
++
++    async with aiosqlite.connect(DB_PATH) as db:
++        await ensure_chat(db, chat_id)
++        await db.execute("DELETE FROM queries WHERE chat_id = ?", (chat_id,))
++        await db.executemany(
++            "INSERT OR IGNORE INTO queries(chat_id, query) VALUES (?, ?)",
++            [(chat_id, q) for q in cleaned],
++        )
++        await db.commit()
++        return len(cleaned)
++
+ async def add_query(chat_id: int, q: str):
+     q = (q or "").strip()
+     if not q or q.startswith("/"):
+@@ -128,3 +167,48 @@ async def del_query(chat_id: int, q: str):
+         await db.commit()
+         return cur.rowcount > 0
++
++async def list_presets(chat_id: int) -> list[dict]:
++    async with aiosqlite.connect(DB_PATH) as db:
++        await ensure_chat(db, chat_id)
++        cur = await db.execute(
++            "SELECT name, created_at FROM presets WHERE chat_id = ? ORDER BY created_at DESC",
++            (chat_id,),
++        )
++        rows = await cur.fetchall()
++        return [{"name": r[0], "created_at": r[1]} for r in rows]
++
++async def save_preset(chat_id: int, name: str, payload: dict) -> None:
++    name = (name or "").strip()
++    if not name:
++        raise ValueError("Preset name is empty")
++    async with aiosqlite.connect(DB_PATH) as db:
++        await ensure_chat(db, chat_id)
++        await db.execute(
++            "INSERT OR REPLACE INTO presets(chat_id, name, payload_json, created_at) VALUES (?, ?, ?, ?)",
++            (chat_id, name, json.dumps(payload, ensure_ascii=False), datetime.now(timezone.utc).isoformat()),
++        )
++        await db.commit()
++
++async def load_preset(chat_id: int, name: str) -> dict | None:
++    name = (name or "").strip()
++    async with aiosqlite.connect(DB_PATH) as db:
++        await ensure_chat(db, chat_id)
++        cur = await db.execute(
++            "SELECT payload_json FROM presets WHERE chat_id = ? AND name = ?",
++            (chat_id, name),
++        )
++        row = await cur.fetchone()
++        if not row:
++            return None
++        return json.loads(row[0])
++
++async def delete_preset(chat_id: int, name: str) -> bool:
++    name = (name or "").strip()
++    async with aiosqlite.connect(DB_PATH) as db:
++        await ensure_chat(db, chat_id)
++        cur = await db.execute(
++            "DELETE FROM presets WHERE chat_id = ? AND name = ?",
++            (chat_id, name),
++        )
++        await db.commit()
++        return cur.rowcount > 0
+
+diff --git a/core/yt.py b/core/yt.py
+index 3333333..4444444 100644
+--- a/core/yt.py
++++ b/core/yt.py
+@@ -1,5 +1,6 @@
+ # ... existing imports ...
+ 
++# NOTE: This patch only adds 'thumb' field to hits.
+ 
+ # ... your existing code ...
+ 
+@@ -210,6 +211,18 @@ async def run_search_debug(settings, queries, return_debug: bool = True):
+             age_days = max((now - published_at).days, 0) + 1
+             views_per_day = views / age_days
+ 
++            thumbs = (sn.get("thumbnails") or {})
++            thumb = (
++                (thumbs.get("maxres") or {}).get("url")
++                or (thumbs.get("standard") or {}).get("url")
++                or (thumbs.get("high") or {}).get("url")
++                or (thumbs.get("medium") or {}).get("url")
++                or (thumbs.get("default") or {}).get("url")
++            )
++
+             hits.append({
+                 "video_id": vid,
+                 "url": f"https://www.youtube.com/watch?v={vid}",
+                 "title": title,
+                 "channel": sn.get("channelTitle", ""),
+                 "publishedAt": sn.get("publishedAt", ""),
++                "thumb": thumb,
+                 "subs": subs,
+                 "views": views,
+                 "ratio": ratio,
+                 "viewsPerDay": views_per_day,
+                 "ageDays": age_days,
+                 "minutes": int(duration_sec // 60),
+             })
+ 
+diff --git a/app.py b/app.py
+index 5555555..6666666 100644
+--- a/app.py
++++ b/app.py
+@@ -1,12 +1,18 @@
+ from fastapi import FastAPI
+ from fastapi.responses import HTMLResponse
+ from fastapi.staticfiles import StaticFiles
++from pydantic import BaseModel
+ 
+ from core.db import init_db
+-from core.db import get_settings, set_settings, get_queries, add_query, del_query
++from core.db import get_settings, set_settings, get_queries, add_query, del_query
++from core.db import list_presets, save_preset, load_preset, delete_preset, set_queries
+ from core.yt import run_search, run_search_debug
+ 
+ app = FastAPI()
+ app.mount("/static", StaticFiles(directory="static"), name="static")
+ 
++CHAT_ID = 1
++
++class PresetSaveIn(BaseModel):
++    name: str
++    settings: dict
++    queries: list[str]
++    ui: dict | None = None
++
++class QueriesSetIn(BaseModel):
++    queries: list[str]
++
+ @app.on_event("startup")
+ async def on_startup():
+     await init_db()
+@@ -30,7 +36,7 @@ async def index():
+     with open("templates/index.html", "r", encoding="utf-8") as f:
+         return HTMLResponse(f.read())
+ 
+ @app.get("/api/settings")
+ async def api_get_settings():
+-    return await get_settings(1)
++    return await get_settings(CHAT_ID)
+ 
+ @app.post("/api/settings")
+ async def api_set_settings(payload: dict):
+-    await set_settings(1, payload)
++    await set_settings(CHAT_ID, payload)
+     return {"ok": True}
+ 
+ @app.get("/api/queries")
+ async def api_get_queries():
+-    return {"queries": await get_queries(1)}
++    return {"queries": await get_queries(CHAT_ID)}
+ 
+ @app.post("/api/queries/add")
+ async def api_add_query(payload: dict):
+-    ok = await add_query(1, payload.get("query", ""))
++    ok = await add_query(CHAT_ID, payload.get("query", ""))
+     return {"ok": ok}
+ 
+ @app.post("/api/queries/del")
+ async def api_del_query(payload: dict):
+-    ok = await del_query(1, payload.get("query", ""))
++    ok = await del_query(CHAT_ID, payload.get("query", ""))
+     return {"ok": ok}
+ 
++@app.post("/api/queries/set")
++async def api_queries_set(payload: QueriesSetIn):
++    n = await set_queries(CHAT_ID, payload.queries)
++    return {"ok": True, "count": n}
++
+ @app.post("/api/run")
+ async def api_run():
+-    s = await get_settings(1)
+-    qs = await get_queries(1)
++    s = await get_settings(CHAT_ID)
++    qs = await get_queries(CHAT_ID)
+     hits = await run_search(s, qs)
+     return {"hits": hits}
+ 
+ @app.post("/api/run_debug")
+ async def api_run_debug():
+-    s = await get_settings(1)
+-    qs = await get_queries(1)
++    s = await get_settings(CHAT_ID)
++    qs = await get_queries(CHAT_ID)
+     hits, dbg = await run_search_debug(s, qs, return_debug=True)
+     return {"hits": hits, "debug": dbg}
++
++@app.get("/api/presets")
++async def api_presets_list():
++    return {"presets": await list_presets(CHAT_ID)}
++
++@app.post("/api/presets")
++async def api_presets_save(payload: PresetSaveIn):
++    await save_preset(CHAT_ID, payload.name, payload.model_dump())
++    return {"ok": True}
++
++@app.get("/api/presets/{name}")
++async def api_presets_load(name: str):
++    data = await load_preset(CHAT_ID, name)
++    if not data:
++        return {"ok": False, "error": "Preset not found"}
++    return {"ok": True, "preset": data}
++
++@app.delete("/api/presets/{name}")
++async def api_presets_delete(name: str):
++    ok = await delete_preset(CHAT_ID, name)
++    return {"ok": ok}
+
+diff --git a/templates/index.html b/templates/index.html
+index 7777777..8888888 100644
+--- a/templates/index.html
++++ b/templates/index.html
+@@ -1,6 +1,7 @@
+ <!doctype html>
+ <html lang="ru">
+ <head>
+   <meta charset="utf-8" />
+   <meta name="viewport" content="width=device-width, initial-scale=1" />
+   <title>MovieFinder — Panel</title>
+   <script defer src="/static/app.js"></script>
+@@ -210,6 +211,44 @@
+     .openLink:hover{
+       border-color: var(--stroke2);
+       background: rgba(0,0,0,.10);
+       text-decoration: none;
+     }
++
++    /* Results layout */
++    .hitGrid{
++      display:grid;
++      grid-template-columns: 180px 1fr;
++      gap: 12px;
++      align-items: start;
++    }
++    @media (max-width: 720px){
++      .hitGrid{ grid-template-columns: 1fr; }
++    }
++    .thumb{
++      display:block;
++      border-radius: 14px;
++      overflow:hidden;
++      border: 1px solid var(--stroke);
++      background: rgba(0,0,0,.10);
++    }
++    .thumb img{
++      display:block;
++      width:100%;
++      height:auto;
++    }
++    .metaList{
++      margin: 10px 0 0;
++      padding-left: 18px;
++      color: var(--muted);
++      font-size: 12px;
++    }
++    .metaList li{ margin: 6px 0; }
++    .metaList b{ color: var(--text); font-weight: 600; }
+ </style>
+ </head>
+ 
+ <body>
+@@ -250,10 +289,28 @@
+       <div class="actions">
+         <button class="btn primary" id="run_btn">▶ Run</button>
+         <button class="btn" id="save_btn">Save settings</button>
+         <button class="btn ghost" id="reload_btn">Reload</button>
++
++        <select id="view_mode" class="btn">
++          <option value="detailed">View: Detailed</option>
++          <option value="compact">View: Compact</option>
++        </select>
++
++        <select id="sort_key" class="btn">
++          <option value="ratio">Sort: ratio</option>
++          <option value="viewsPerDay">Sort: views/day</option>
++          <option value="ageDays">Sort: ageDays</option>
++          <option value="subs">Sort: subs</option>
++          <option value="views">Sort: views</option>
++        </select>
++
++        <button class="btn" id="sort_dir">DESC</button>
++        <button class="btn" id="copy_links_btn">Copy links</button>
++        <button class="btn" id="export_csv_btn">Export CSV</button>
++
++        <select id="preset_select" class="btn"><option value="">Presets</option></select>
++        <button class="btn" id="save_preset_btn">Save preset</button>
++        <button class="btn" id="delete_preset_btn">Delete preset</button>
++
+         <div class="status" id="run_status">Ready</div>
+       </div>
+     </div>
+   </div>
+
+diff --git a/static/app.js b/static/app.js
+index 9999999..aaaaaaa 100644
+--- a/static/app.js
++++ b/static/app.js
+@@ -1,8 +1,30 @@
++let LAST_HITS = [];
++let UI_STATE = {
++  viewMode: "detailed",
++  sortKey: "ratio",
++  sortDir: "desc"
++};
++
++function setRunStatus(msg, isError=false){
++  const el = document.getElementById("run_status");
++  if (!el) return;
++  el.textContent = msg;
++  el.classList.toggle("error", !!isError);
++}
++
++function sortHits(hits) {
++  const key = UI_STATE.sortKey;
++  const dir = UI_STATE.sortDir === "asc" ? 1 : -1;
++  const arr = [...(hits || [])];
++  arr.sort((a, b) => {
++    const av = Number(a[key] ?? 0);
++    const bv = Number(b[key] ?? 0);
++    if (av < bv) return -1 * dir;
++    if (av > bv) return  1 * dir;
++    return 0;
++  });
++  return arr;
++}
++
+ // ... keep your existing helpers for settings/queries ...
+ 
+-function renderHits(hits) {
+-  // previous render
+-}
++function renderHits(hits) {
++  const el = document.getElementById("hits");
++  if (!el) return;
++  el.innerHTML = "";
++
++  const sorted = sortHits(hits);
++  if (!sorted.length) {
++    el.innerHTML = "<div class='help'>Ничего не найдено по текущим фильтрам.</div>";
++    return;
++  }
++
++  for (const h of sorted) {
++    const div = document.createElement("div");
++    div.className = "hit";
++    const thumb = h.thumb
++      ? `<a class="thumb" href="${h.url}" target="_blank" rel="noopener"><img src="${h.thumb}" alt="thumbnail"></a>`
++      : "";
++
++    if (UI_STATE.viewMode === "compact") {
++      div.innerHTML = `
++        <div class="hitGrid">
++          ${thumb}
++          <div class="hitBody">
++            <div class="t"><a href="${h.url}" target="_blank" rel="noopener">${h.title}</a></div>
++            <div class="pillrow">
++              <span class="pill">${h.channel || "—"}</span>
++              <span class="pill">ratio ${Number(h.ratio).toFixed(2)}×</span>
++              <span class="pill">${Number(h.viewsPerDay || 0).toFixed(0)} views/day</span>
++              <span class="pill">${h.minutes} min</span>
++              <span class="pill">${h.ageDays}d</span>
++            </div>
++            <div class="openRow"><a class="openLink" href="${h.url}" target="_blank" rel="noopener">Open video →</a></div>
++          </div>
++        </div>
++      `;
++    } else {
++      div.innerHTML = `
++        <div class="hitGrid">
++          ${thumb}
++          <div class="hitBody">
++            <div class="t"><a href="${h.url}" target="_blank" rel="noopener">${h.title}</a></div>
++            <ul class="metaList">
++              <li><b>Channel:</b> ${h.channel || "—"}</li>
++              <li><b>Subs:</b> ${Number(h.subs).toLocaleString()}</li>
++              <li><b>Views:</b> ${Number(h.views).toLocaleString()}</li>
++              <li><b>Views/day:</b> ${Number(h.viewsPerDay || 0).toFixed(0)}</li>
++              <li><b>Ratio:</b> ${Number(h.ratio).toFixed(2)}×</li>
++              <li><b>Duration:</b> ${h.minutes} min</li>
++              <li><b>Age:</b> ${h.ageDays}d</li>
++              <li><b>Published:</b> ${h.publishedAt || "—"}</li>
++            </ul>
++            <div class="openRow"><a class="openLink" href="${h.url}" target="_blank" rel="noopener">Open video →</a></div>
++          </div>
++        </div>
++      `;
++    }
++    el.appendChild(div);
++  }
++}
++
++async function refreshPresets() {
++  const res = await fetch("/api/presets");
++  const data = await res.json();
++  const sel = document.getElementById("preset_select");
++  if (!sel) return;
++  sel.innerHTML = `<option value="">Presets</option>`;
++  for (const p of (data.presets || [])) {
++    const opt = document.createElement("option");
++    opt.value = p.name;
++    opt.textContent = p.name;
++    sel.appendChild(opt);
++  }
++}
++
++async function applyPreset(preset) {
++  if (preset.ui) {
++    UI_STATE.viewMode = preset.ui.viewMode || UI_STATE.viewMode;
++    UI_STATE.sortKey  = preset.ui.sortKey  || UI_STATE.sortKey;
++    UI_STATE.sortDir  = preset.ui.sortDir  || UI_STATE.sortDir;
++    const vm = document.getElementById("view_mode");
++    const sk = document.getElementById("sort_key");
++    const sd = document.getElementById("sort_dir");
++    if (vm) vm.value = UI_STATE.viewMode;
++    if (sk) sk.value = UI_STATE.sortKey;
++    if (sd) sd.textContent = UI_STATE.sortDir.toUpperCase();
++  }
++
++  await fetch("/api/queries/set", {
++    method: "POST",
++    headers: {"Content-Type":"application/json"},
++    body: JSON.stringify({ queries: preset.queries || [] })
++  });
++  await fetch("/api/settings", {
++    method: "POST",
++    headers: {"Content-Type":"application/json"},
++    body: JSON.stringify(preset.settings || {})
++  });
++
++  if (typeof loadAll === "function") {
++    await loadAll();
++  } else {
++    location.reload();
++  }
++}
+ 
+ document.addEventListener("DOMContentLoaded", async () => {
+   // your existing init that loads settings + queries
++  try { await refreshPresets(); } catch {}
++
++  const vm = document.getElementById("view_mode");
++  const sk = document.getElementById("sort_key");
++  const sd = document.getElementById("sort_dir");
++  if (vm) vm.addEventListener("change", (e) => { UI_STATE.viewMode = e.target.value; renderHits(LAST_HITS); });
++  if (sk) sk.addEventListener("change", (e) => { UI_STATE.sortKey = e.target.value; renderHits(LAST_HITS); });
++  if (sd) sd.addEventListener("click", () => {
++    UI_STATE.sortDir = UI_STATE.sortDir === "desc" ? "asc" : "desc";
++    sd.textContent = UI_STATE.sortDir.toUpperCase();
++    renderHits(LAST_HITS);
++  });
++
++  const copyBtn = document.getElementById("copy_links_btn");
++  if (copyBtn) copyBtn.addEventListener("click", async () => {
++    const n = Math.min(25, (LAST_HITS || []).length);
++    const links = sortHits(LAST_HITS).slice(0, n).map(x => x.url).join("\n");
++    try {
++      await navigator.clipboard.writeText(links);
++      setRunStatus(`Copied ${n} links`);
++    } catch {
++      const ta = document.createElement("textarea");
++      ta.value = links;
++      document.body.appendChild(ta);
++      ta.select();
++      document.execCommand("copy");
++      ta.remove();
++      setRunStatus(`Copied ${n} links`);
++    }
++  });
++
++  const csvBtn = document.getElementById("export_csv_btn");
++  if (csvBtn) csvBtn.addEventListener("click", () => {
++    const rows = sortHits(LAST_HITS || []);
++    const header = ["title","url","channel","publishedAt","subs","views","viewsPerDay","ratio","minutes","ageDays","thumb"];
++    const esc = (v) => `"${String(v ?? "").replaceAll('"','""')}"`;
++    const csv = [header.join(","), ...rows.map(r => header.map(k => esc(r[k])).join(","))].join("\n");
++    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
++    const url = URL.createObjectURL(blob);
++    const a = document.createElement("a");
++    a.href = url;
++    a.download = `moviefinder_export_${new Date().toISOString().slice(0,10)}.csv`;
++    document.body.appendChild(a);
++    a.click();
++    a.remove();
++    URL.revokeObjectURL(url);
++    setRunStatus("CSV exported");
++  });
++
++  const presetSel = document.getElementById("preset_select");
++  if (presetSel) presetSel.addEventListener("change", async (e) => {
++    const name = e.target.value;
++    if (!name) return;
++    const res = await fetch(`/api/presets/${encodeURIComponent(name)}`);
++    const data = await res.json();
++    if (!data.ok) return setRunStatus(data.error || "Preset load error", true);
++    await applyPreset(data.preset);
++    setRunStatus(`Preset loaded: ${name}`);
++  });
++
++  const savePresetBtn = document.getElementById("save_preset_btn");
++  if (savePresetBtn) savePresetBtn.addEventListener("click", async () => {
++    const name = prompt("Preset name:");
++    if (!name) return;
++    if (typeof collectSettings !== "function") return setRunStatus("collectSettings() not found", true);
++
++    const settings = collectSettings();
++    const queries = await fetch("/api/queries").then(r=>r.json()).then(d => d.queries || []);
++    const payload = { name, settings, queries, ui: { ...UI_STATE } };
++    await fetch("/api/presets", {
++      method: "POST",
++      headers: {"Content-Type":"application/json"},
++      body: JSON.stringify(payload)
++    });
++    await refreshPresets();
++    presetSel.value = name;
++    setRunStatus(`Preset saved: ${name}`);
++  });
++
++  const delPresetBtn = document.getElementById("delete_preset_btn");
++  if (delPresetBtn) delPresetBtn.addEventListener("click", async () => {
++    if (!presetSel) return;
++    const name = presetSel.value;
++    if (!name) return;
++    if (!confirm(`Delete preset "${name}"?`)) return;
++    await fetch(`/api/presets/${encodeURIComponent(name)}`, { method: "DELETE" });
++    await refreshPresets();
++    setRunStatus(`Preset deleted: ${name}`);
++  });
+ });
+ 
+ // In your existing RUN handler, ensure you set LAST_HITS before render:
+ // LAST_HITS = data.hits || [];
+ // renderHits(LAST_HITS);
