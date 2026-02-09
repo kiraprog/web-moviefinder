@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MovieFinder — Web Panel</title>
+  <script defer src="/static/app.js"></script>
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial; margin: 20px; }
+    .grid { display: grid; grid-template-columns: 420px 420px 1fr; gap: 16px; align-items: start; }
+    .card { border: 1px solid #ddd; border-radius: 12px; padding: 14px; background: #fff; }
+    h1 { margin: 0 0 10px; }
+    h2 { margin: 0 0 10px; font-size: 16px; }
+    label { display: block; font-size: 13px; margin: 8px 0 4px; }
+    input, select, textarea, button { width: 100%; padding: 8px; font-size: 14px; box-sizing: border-box; }
+    textarea { min-height: 70px; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+    .muted { color: #666; font-size: 12px; }
+    button { cursor: pointer; }
+    .btnrow { display:flex; gap:10px; }
+    .btnrow button { width: auto; }
+    .hit { border: 1px solid #eee; border-radius: 10px; padding: 10px; margin: 10px 0; }
+    .hit .t { font-weight: 700; margin-bottom: 4px; }
+    .hit .m { color:#666; font-size:12px; margin-bottom: 4px; }
+    ul { padding-left: 18px; }
+    .danger { color: #b00020; }
+  </style>
+</head>
+
+<body>
+  <h1>MovieFinder — Web Panel</h1>
+  <div class="muted">Все настройки сохраняются в SQLite. Нажми <b>Run</b> — получишь выдачу + диагностику.</div>
+
+  <div class="grid" style="margin-top:14px;">
+    <div class="card">
+      <h2>Queries</h2>
+      <div class="row">
+        <input id="new_query" placeholder="film essay" />
+        <button id="add_query_btn">Add</button>
+      </div>
+      <div style="margin-top:10px;">
+        <ul id="queries_list"></ul>
+      </div>
+      <div class="muted">Подсказка: 8–15 запросов обычно достаточно.</div>
+      <div id="queries_status" class="muted"></div>
+    </div>
+
+    <div class="card">
+      <h2>Settings</h2>
+      <h3 style="margin:8px 0 6px; font-size:14px;">Search</h3>
+      <div class="row">
+        <div><label>days_back</label><input id="days_back" type="number" min="1" max="365"></div>
+        <div><label>max_results_per_query</label><input id="max_results_per_query" type="number" min="1" max="50"></div>
+      </div>
+      <div class="row">
+        <div><label>order</label>
+          <select id="order">
+            <option value="date">date</option><option value="relevance">relevance</option>
+            <option value="viewCount">viewCount</option><option value="rating">rating</option>
+            <option value="title">title</option>
+          </select>
+        </div>
+        <div><label>safeSearch</label>
+          <select id="safe_search">
+            <option value="none">none</option><option value="moderate">moderate</option><option value="strict">strict</option>
+          </select>
+        </div>
+      </div>
+      <div class="row">
+        <div><label>relevanceLanguage</label><input id="relevance_language" placeholder="en"></div>
+        <div><label>regionCode (опц.)</label><input id="region_code" placeholder="US"></div>
+      </div>
+
+      <h3 style="margin:12px 0 6px; font-size:14px;">Video filters</h3>
+      <div class="row">
+        <div><label>min_minutes</label><input id="min_minutes" type="number" min="1" max="300"></div>
+        <div><label>max_minutes (опц.)</label><input id="max_minutes" type="number" min="1" max="600"></div>
+      </div>
+      <div class="row">
+        <div><label>min_views</label><input id="min_views" type="number" min="0"></div>
+        <div><label>max_age_days (опц.)</label><input id="max_age_days" type="number" min="1" max="365"></div>
+      </div>
+      <div class="row">
+        <div><label>require_english</label>
+          <select id="require_english"><option value="true">true</option><option value="false">false</option></select>
+        </div>
+        <div><label>english_max_non_ascii_ratio</label><input id="english_max_non_ascii_ratio" type="number" step="0.01" min="0" max="1"></div>
+      </div>
+
+      <label>title_exclude_words (по одному в строке)</label>
+      <textarea id="title_exclude_words"></textarea>
+
+      <div class="row">
+        <div><label>title_must_contain (по одному в строке)</label><textarea id="title_must_contain"></textarea></div>
+        <div><label>title_must_not_contain (по одному в строке)</label><textarea id="title_must_not_contain"></textarea></div>
+      </div>
+
+      <h3 style="margin:12px 0 6px; font-size:14px;">Channel / ratio</h3>
+      <div class="row">
+        <div><label>min_subs (опц.)</label><input id="min_subs" type="number" min="0"></div>
+        <div><label>max_subs (опц.)</label><input id="max_subs" type="number" min="0"></div>
+      </div>
+
+      <div class="row">
+        <div><label>enable_mid_range (5k–50k)</label>
+          <select id="enable_mid_range"><option value="true">true</option><option value="false">false</option></select>
+        </div>
+        <div><label>subs_5k_50k_ratio_thr</label><input id="subs_5k_50k_ratio_thr" type="number" step="0.1" min="0" max="100"></div>
+      </div>
+
+      <div class="row3">
+        <div><label>mid_range_min_subs</label><input id="mid_range_min_subs" type="number" min="0"></div>
+        <div><label>mid_range_max_subs</label><input id="mid_range_max_subs" type="number" min="0"></div>
+        <div><label>near_miss_factor</label><input id="near_miss_factor" type="number" step="0.01" min="0" max="1"></div>
+      </div>
+
+      <div class="row">
+        <div><label>enable_big_range (100k+)</label>
+          <select id="enable_big_range"><option value="true">true</option><option value="false">false</option></select>
+        </div>
+        <div><label>subs_100k_plus_ratio_thr</label><input id="subs_100k_plus_ratio_thr" type="number" step="0.1" min="0" max="100"></div>
+      </div>
+
+      <div class="row">
+        <div><label>big_range_min_subs</label><input id="big_range_min_subs" type="number" min="0"></div>
+        <div><label>scoring_mode</label>
+          <select id="scoring_mode">
+            <option value="ratio_then_views_per_day">ratio_then_views_per_day</option>
+            <option value="views_per_day_then_ratio">views_per_day_then_ratio</option>
+            <option value="ratio_only">ratio_only</option>
+            <option value="views_only">views_only</option>
+          </select>
+        </div>
+      </div>
+
+      <h3 style="margin:12px 0 6px; font-size:14px;">Output</h3>
+      <div class="row">
+        <div><label>max_final_results</label><input id="max_final_results" type="number" min="1" max="200"></div>
+        <div><label class="muted"> </label><button id="save_btn">Save settings</button></div>
+      </div>
+      <div id="settings_status" class="muted"></div>
+    </div>
+
+    <div class="card">
+      <h2>Run</h2>
+      <div class="btnrow">
+        <button id="run_btn">Run</button>
+        <button id="reload_btn">Reload state</button>
+      </div>
+      <div id="run_status" class="muted"></div>
+
+      <h3 style="margin:12px 0 6px; font-size:14px;">Results</h3>
+      <div id="hits"></div>
+
+      <h3 style="margin:12px 0 6px; font-size:14px;">Debug</h3>
+      <pre id="debug" style="white-space: pre-wrap; font-size: 12px;"></pre>
+    </div>
+  </div>
+</body>
+</html>
