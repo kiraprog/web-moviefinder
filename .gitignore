@@ -1,13 +1,12 @@
-# env / secrets
-.env
-
-# python
-.venv/
+# Python
 __pycache__/
-*.pyc
+*.py[cod]
 
-# db
+# venv
+.venv/
+
+# DB
 *.sqlite3
 
-# misc
+# macOS
 .DS_Store
