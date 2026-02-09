@@ -3,158 +3,700 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>MovieFinder — Web Panel</title>
+  <title>MovieFinder — Panel</title>
   <script defer src="/static/app.js"></script>
+
   <style>
-    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial; margin: 20px; }
-    .grid { display: grid; grid-template-columns: 420px 420px 1fr; gap: 16px; align-items: start; }
-    .card { border: 1px solid #ddd; border-radius: 12px; padding: 14px; background: #fff; }
-    h1 { margin: 0 0 10px; }
-    h2 { margin: 0 0 10px; font-size: 16px; }
-    label { display: block; font-size: 13px; margin: 8px 0 4px; }
-    input, select, textarea, button { width: 100%; padding: 8px; font-size: 14px; box-sizing: border-box; }
-    textarea { min-height: 70px; }
-    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
-    .muted { color: #666; font-size: 12px; }
-    button { cursor: pointer; }
-    .btnrow { display:flex; gap:10px; }
-    .btnrow button { width: auto; }
-    .hit { border: 1px solid #eee; border-radius: 10px; padding: 10px; margin: 10px 0; }
-    .hit .t { font-weight: 700; margin-bottom: 4px; }
-    .hit .m { color:#666; font-size:12px; margin-bottom: 4px; }
-    ul { padding-left: 18px; }
-    .danger { color: #b00020; }
+    :root{
+      --bg: #0b0c0f;
+      --panel: rgba(255,255,255,.06);
+      --panel2: rgba(255,255,255,.08);
+      --stroke: rgba(255,255,255,.10);
+      --stroke2: rgba(255,255,255,.14);
+      --text: rgba(255,255,255,.92);
+      --muted: rgba(255,255,255,.62);
+      --muted2: rgba(255,255,255,.45);
+      --accent: #7c5cff; /* мягкий фиолетовый */
+      --accent2:#5eead4; /* мятный */
+      --danger:#ff4d6d;
+      --radius: 16px;
+      --radius2: 12px;
+      --shadow: 0 10px 30px rgba(0,0,0,.45);
+      --shadow2: 0 6px 18px rgba(0,0,0,.35);
+      --font: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+    }
+    @media (prefers-color-scheme: light){
+      :root{
+        --bg:#f6f7fb;
+        --panel:#ffffff;
+        --panel2:#fbfbff;
+        --stroke: rgba(2,6,23,.10);
+        --stroke2: rgba(2,6,23,.14);
+        --text: rgba(2,6,23,.92);
+        --muted: rgba(2,6,23,.62);
+        --muted2: rgba(2,6,23,.45);
+        --shadow: 0 12px 28px rgba(2,6,23,.10);
+        --shadow2: 0 8px 18px rgba(2,6,23,.08);
+      }
+    }
+
+    *{ box-sizing:border-box; }
+    html,body{ height:100%; }
+    body{
+      margin:0;
+      font-family: var(--font);
+      color:var(--text);
+      background:
+        radial-gradient(1200px 600px at 20% -10%, rgba(124,92,255,.25), transparent 55%),
+        radial-gradient(900px 500px at 90% 10%, rgba(94,234,212,.18), transparent 55%),
+        radial-gradient(900px 650px at 50% 110%, rgba(124,92,255,.14), transparent 55%),
+        var(--bg);
+      line-height:1.35;
+    }
+
+    a{ color: inherit; text-decoration: none; }
+    a:hover{ text-decoration: underline; }
+
+    .wrap{ max-width: 1200px; margin: 0 auto; padding: 18px; }
+
+    /* Header */
+    .topbar{
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      backdrop-filter: blur(12px);
+      background: linear-gradient(to bottom, rgba(11,12,15,.85), rgba(11,12,15,.45));
+      border-bottom: 1px solid var(--stroke);
+    }
+    @media (prefers-color-scheme: light){
+      .topbar{ background: linear-gradient(to bottom, rgba(246,247,251,.92), rgba(246,247,251,.65)); }
+    }
+    .topbar .wrap{
+      display:flex; align-items:center; justify-content:space-between;
+      gap: 14px;
+    }
+    .brand{
+      display:flex; flex-direction:column; gap:2px;
+    }
+    .brand h1{
+      font-size: 16px; margin:0; letter-spacing:.2px;
+      display:flex; align-items:center; gap:10px;
+    }
+    .badge{
+      display:inline-flex; align-items:center; gap:8px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, rgba(124,92,255,.18), rgba(94,234,212,.12));
+      border: 1px solid var(--stroke);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .subtitle{
+      font-size:12px; color: var(--muted);
+      margin:0;
+    }
+
+    .actions{
+      display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+    }
+    .btn{
+      border: 1px solid var(--stroke);
+      background: var(--panel);
+      color: var(--text);
+      padding: 9px 12px;
+      border-radius: 12px;
+      cursor:pointer;
+      display:inline-flex; align-items:center; gap:8px;
+      box-shadow: var(--shadow2);
+      transition: transform .08s ease, border-color .15s ease, background .15s ease;
+      user-select:none;
+      font-size: 13px;
+    }
+    .btn:hover{ transform: translateY(-1px); border-color: var(--stroke2); background: var(--panel2); }
+    .btn:active{ transform: translateY(0px); }
+    .btn.primary{
+      border-color: rgba(124,92,255,.45);
+      background: linear-gradient(135deg, rgba(124,92,255,.35), rgba(124,92,255,.18));
+    }
+    .btn.ghost{
+      background: transparent;
+      box-shadow: none;
+    }
+    .status{
+      font-size: 12px;
+      color: var(--muted);
+      padding: 8px 10px;
+      border: 1px dashed var(--stroke);
+      border-radius: 12px;
+      max-width: 380px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .status.error{ color: var(--danger); border-color: rgba(255,77,109,.35); }
+
+    /* Layout */
+    .grid{
+      display:grid;
+      grid-template-columns: 360px 1fr;
+      gap: 16px;
+      margin-top: 16px;
+      align-items: start;
+    }
+    @media (max-width: 980px){
+      .grid{ grid-template-columns: 1fr; }
+      .status{ max-width: 100%; }
+    }
+
+    /* Cards */
+    .card{
+      background: var(--panel);
+      border: 1px solid var(--stroke);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+    }
+    .card .hd{
+      padding: 14px 14px 10px;
+      border-bottom: 1px solid var(--stroke);
+      display:flex; align-items:flex-start; justify-content:space-between; gap:12px;
+    }
+    .card .hd h2{
+      margin:0;
+      font-size: 14px;
+      letter-spacing: .2px;
+    }
+    .card .hd p{
+      margin: 6px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .card .bd{ padding: 14px; }
+
+    /* Form */
+    label{
+      display:block;
+      font-size:12px;
+      color: var(--muted);
+      margin: 10px 0 6px;
+    }
+    input, select, textarea{
+      width:100%;
+      padding: 10px 11px;
+      border-radius: 12px;
+      border: 1px solid var(--stroke);
+      background: rgba(0,0,0,.14);
+      color: var(--text);
+      outline: none;
+      transition: border-color .15s ease, background .15s ease;
+      font-size: 13px;
+    }
+    @media (prefers-color-scheme: light){
+      input,select,textarea{ background: rgba(2,6,23,.02); }
+    }
+    input:focus, select:focus, textarea:focus{
+      border-color: rgba(124,92,255,.55);
+      box-shadow: 0 0 0 4px rgba(124,92,255,.12);
+    }
+    textarea{ min-height: 90px; resize: vertical; }
+
+    .row{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .row3{
+      display:grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 10px;
+    }
+    @media (max-width: 560px){
+      .row, .row3{ grid-template-columns: 1fr; }
+    }
+
+    .help{
+      font-size: 12px;
+      color: var(--muted2);
+      margin-top: 10px;
+    }
+
+    /* Queries list */
+    .qadd{
+      display:flex; gap:10px;
+    }
+    .qadd input{ flex: 1; }
+    .qadd button{ flex: 0 0 auto; }
+
+    ul#queries_list{
+      margin: 10px 0 0;
+      padding-left: 0;
+      list-style:none;
+      display:flex;
+      flex-direction:column;
+      gap: 8px;
+    }
+    ul#queries_list li{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap: 10px;
+      padding: 10px 10px;
+      border-radius: 12px;
+      border: 1px solid var(--stroke);
+      background: rgba(0,0,0,.10);
+    }
+    @media (prefers-color-scheme: light){
+      ul#queries_list li{ background: rgba(2,6,23,.02); }
+    }
+    ul#queries_list li span{
+      font-size: 13px;
+      color: var(--text);
+      overflow:hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    ul#queries_list li button{
+      width:auto;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--stroke);
+      background: transparent;
+      color: var(--muted);
+      cursor:pointer;
+      transition: border-color .15s ease, color .15s ease, background .15s ease;
+      font-size: 12px;
+    }
+    ul#queries_list li button:hover{
+      border-color: rgba(255,77,109,.35);
+      color: var(--danger);
+      background: rgba(255,77,109,.08);
+    }
+
+    /* Accordion (native) */
+    details{
+      border: 1px solid var(--stroke);
+      border-radius: 14px;
+      background: rgba(0,0,0,.10);
+      overflow:hidden;
+      margin-top: 10px;
+    }
+    @media (prefers-color-scheme: light){
+      details{ background: rgba(2,6,23,.02); }
+    }
+    details[open]{ border-color: var(--stroke2); }
+    summary{
+      cursor:pointer;
+      list-style:none;
+      padding: 12px 12px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap: 10px;
+      user-select:none;
+    }
+    summary::-webkit-details-marker{ display:none; }
+    .sum-left{
+      display:flex; flex-direction:column; gap:2px;
+    }
+    .sum-left b{ font-size: 13px; letter-spacing:.2px; }
+    .sum-left span{ font-size: 12px; color: var(--muted); }
+    .chev{
+      width: 34px; height: 34px;
+      border-radius: 12px;
+      border: 1px solid var(--stroke);
+      display:grid; place-items:center;
+      color: var(--muted);
+      background: rgba(0,0,0,.06);
+      flex: 0 0 auto;
+      transition: transform .15s ease;
+    }
+    details[open] .chev{ transform: rotate(180deg); }
+
+    .section{
+      padding: 12px;
+      border-top: 1px solid var(--stroke);
+    }
+
+    /* Run / Results */
+    .results{
+      display:flex;
+      flex-direction:column;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .hit{
+      border: 1px solid var(--stroke);
+      border-radius: 14px;
+      background: rgba(0,0,0,.10);
+      padding: 12px;
+    }
+    @media (prefers-color-scheme: light){
+      .hit{ background: rgba(2,6,23,.02); }
+    }
+    .hit .t{
+      font-weight: 650;
+      font-size: 13px;
+      margin-bottom: 6px;
+      letter-spacing:.2px;
+    }
+    .hit .m{
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .pillrow{
+      display:flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    .pill{
+      font-size: 12px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--stroke);
+      color: var(--muted);
+      background: rgba(0,0,0,.06);
+    }
+    pre{
+      margin:0;
+      padding: 12px;
+      border-radius: 14px;
+      border: 1px solid var(--stroke);
+      background: rgba(0,0,0,.12);
+      color: rgba(255,255,255,.86);
+      font-size: 12px;
+      overflow:auto;
+      max-height: 420px;
+    }
+    @media (prefers-color-scheme: light){
+      pre{ background: rgba(2,6,23,.02); color: rgba(2,6,23,.86); }
+    }
+
+    .footer-note{
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--muted2);
+    }
+
+    /* Small utility */
+    .sp{ height: 8px; }
   </style>
 </head>
 
 <body>
-  <h1>MovieFinder — Web Panel</h1>
-  <div class="muted">Все настройки сохраняются в SQLite. Нажми <b>Run</b> — получишь выдачу + диагностику.</div>
+  <div class="topbar">
+    <div class="wrap">
+      <div class="brand">
+        <h1>
+          MovieFinder
+          <span class="badge">Web Panel</span>
+        </h1>
+        <p class="subtitle">Настройки → Run → выдача + диагностика. Ничего лишнего.</p>
+      </div>
 
-  <div class="grid" style="margin-top:14px;">
-    <div class="card">
-      <h2>Queries</h2>
-      <div class="row">
-        <input id="new_query" placeholder="film essay" />
-        <button id="add_query_btn">Add</button>
+      <div class="actions">
+        <button class="btn primary" id="run_btn">▶ Run</button>
+        <button class="btn" id="save_btn">Save settings</button>
+        <button class="btn ghost" id="reload_btn">Reload</button>
+        <div class="status" id="run_status">Ready</div>
       </div>
-      <div style="margin-top:10px;">
-        <ul id="queries_list"></ul>
-      </div>
-      <div class="muted">Подсказка: 8–15 запросов обычно достаточно.</div>
-      <div id="queries_status" class="muted"></div>
     </div>
+  </div>
 
-    <div class="card">
-      <h2>Settings</h2>
-      <h3 style="margin:8px 0 6px; font-size:14px;">Search</h3>
-      <div class="row">
-        <div><label>days_back</label><input id="days_back" type="number" min="1" max="365"></div>
-        <div><label>max_results_per_query</label><input id="max_results_per_query" type="number" min="1" max="50"></div>
-      </div>
-      <div class="row">
-        <div><label>order</label>
-          <select id="order">
-            <option value="date">date</option><option value="relevance">relevance</option>
-            <option value="viewCount">viewCount</option><option value="rating">rating</option>
-            <option value="title">title</option>
-          </select>
+  <div class="wrap">
+    <div class="grid">
+
+      <!-- LEFT: QUERIES -->
+      <div class="card">
+        <div class="hd">
+          <div>
+            <h2>Queries</h2>
+            <p>Добавляй запросы, управляй списком. Они используются при Run.</p>
+          </div>
         </div>
-        <div><label>safeSearch</label>
-          <select id="safe_search">
-            <option value="none">none</option><option value="moderate">moderate</option><option value="strict">strict</option>
-          </select>
-        </div>
-      </div>
-      <div class="row">
-        <div><label>relevanceLanguage</label><input id="relevance_language" placeholder="en"></div>
-        <div><label>regionCode (опц.)</label><input id="region_code" placeholder="US"></div>
-      </div>
 
-      <h3 style="margin:12px 0 6px; font-size:14px;">Video filters</h3>
-      <div class="row">
-        <div><label>min_minutes</label><input id="min_minutes" type="number" min="1" max="300"></div>
-        <div><label>max_minutes (опц.)</label><input id="max_minutes" type="number" min="1" max="600"></div>
-      </div>
-      <div class="row">
-        <div><label>min_views</label><input id="min_views" type="number" min="0"></div>
-        <div><label>max_age_days (опц.)</label><input id="max_age_days" type="number" min="1" max="365"></div>
-      </div>
-      <div class="row">
-        <div><label>require_english</label>
-          <select id="require_english"><option value="true">true</option><option value="false">false</option></select>
-        </div>
-        <div><label>english_max_non_ascii_ratio</label><input id="english_max_non_ascii_ratio" type="number" step="0.01" min="0" max="1"></div>
-      </div>
+        <div class="bd">
+          <div class="qadd">
+            <input id="new_query" placeholder="film essay" />
+            <button class="btn" id="add_query_btn">Add</button>
+          </div>
 
-      <label>title_exclude_words (по одному в строке)</label>
-      <textarea id="title_exclude_words"></textarea>
+          <div class="help" id="queries_status"></div>
 
-      <div class="row">
-        <div><label>title_must_contain (по одному в строке)</label><textarea id="title_must_contain"></textarea></div>
-        <div><label>title_must_not_contain (по одному в строке)</label><textarea id="title_must_not_contain"></textarea></div>
-      </div>
+          <div class="sp"></div>
+          <ul id="queries_list"></ul>
 
-      <h3 style="margin:12px 0 6px; font-size:14px;">Channel / ratio</h3>
-      <div class="row">
-        <div><label>min_subs (опц.)</label><input id="min_subs" type="number" min="0"></div>
-        <div><label>max_subs (опц.)</label><input id="max_subs" type="number" min="0"></div>
-      </div>
-
-      <div class="row">
-        <div><label>enable_mid_range (5k–50k)</label>
-          <select id="enable_mid_range"><option value="true">true</option><option value="false">false</option></select>
-        </div>
-        <div><label>subs_5k_50k_ratio_thr</label><input id="subs_5k_50k_ratio_thr" type="number" step="0.1" min="0" max="100"></div>
-      </div>
-
-      <div class="row3">
-        <div><label>mid_range_min_subs</label><input id="mid_range_min_subs" type="number" min="0"></div>
-        <div><label>mid_range_max_subs</label><input id="mid_range_max_subs" type="number" min="0"></div>
-        <div><label>near_miss_factor</label><input id="near_miss_factor" type="number" step="0.01" min="0" max="1"></div>
-      </div>
-
-      <div class="row">
-        <div><label>enable_big_range (100k+)</label>
-          <select id="enable_big_range"><option value="true">true</option><option value="false">false</option></select>
-        </div>
-        <div><label>subs_100k_plus_ratio_thr</label><input id="subs_100k_plus_ratio_thr" type="number" step="0.1" min="0" max="100"></div>
-      </div>
-
-      <div class="row">
-        <div><label>big_range_min_subs</label><input id="big_range_min_subs" type="number" min="0"></div>
-        <div><label>scoring_mode</label>
-          <select id="scoring_mode">
-            <option value="ratio_then_views_per_day">ratio_then_views_per_day</option>
-            <option value="views_per_day_then_ratio">views_per_day_then_ratio</option>
-            <option value="ratio_only">ratio_only</option>
-            <option value="views_only">views_only</option>
-          </select>
+          <div class="footer-note">
+            Совет: 8–15 запросов обычно дают лучший баланс “качество/скорость”.
+          </div>
         </div>
       </div>
 
-      <h3 style="margin:12px 0 6px; font-size:14px;">Output</h3>
-      <div class="row">
-        <div><label>max_final_results</label><input id="max_final_results" type="number" min="1" max="200"></div>
-        <div><label class="muted"> </label><button id="save_btn">Save settings</button></div>
+      <!-- RIGHT: SETTINGS + RESULTS -->
+      <div class="card">
+        <div class="hd">
+          <div>
+            <h2>Settings</h2>
+            <p>Секции свернуты — чтобы не перегружать. Открывай только то, что нужно.</p>
+          </div>
+          <div class="status" id="settings_status">—</div>
+        </div>
+
+        <div class="bd">
+
+          <details open>
+            <summary>
+              <div class="sum-left">
+                <b>Search</b>
+                <span>Окно времени, лимит выдачи, параметры поиска</span>
+              </div>
+              <div class="chev">⌄</div>
+            </summary>
+            <div class="section">
+              <div class="row">
+                <div>
+                  <label>days_back</label>
+                  <input id="days_back" type="number" min="1" max="365">
+                </div>
+                <div>
+                  <label>max_results_per_query</label>
+                  <input id="max_results_per_query" type="number" min="1" max="50">
+                </div>
+              </div>
+
+              <div class="row">
+                <div>
+                  <label>order</label>
+                  <select id="order">
+                    <option value="date">date</option>
+                    <option value="relevance">relevance</option>
+                    <option value="viewCount">viewCount</option>
+                    <option value="rating">rating</option>
+                    <option value="title">title</option>
+                  </select>
+                </div>
+                <div>
+                  <label>safeSearch</label>
+                  <select id="safe_search">
+                    <option value="none">none</option>
+                    <option value="moderate">moderate</option>
+                    <option value="strict">strict</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="row">
+                <div>
+                  <label>relevanceLanguage</label>
+                  <input id="relevance_language" placeholder="en">
+                </div>
+                <div>
+                  <label>regionCode (optional)</label>
+                  <input id="region_code" placeholder="US">
+                </div>
+              </div>
+            </div>
+          </details>
+
+          <details>
+            <summary>
+              <div class="sum-left">
+                <b>Video filters</b>
+                <span>Длительность, просмотры, “английскость”, условия по заголовку</span>
+              </div>
+              <div class="chev">⌄</div>
+            </summary>
+            <div class="section">
+              <div class="row">
+                <div>
+                  <label>min_minutes</label>
+                  <input id="min_minutes" type="number" min="1" max="300">
+                </div>
+                <div>
+                  <label>max_minutes (optional)</label>
+                  <input id="max_minutes" type="number" min="1" max="600">
+                </div>
+              </div>
+
+              <div class="row">
+                <div>
+                  <label>min_views</label>
+                  <input id="min_views" type="number" min="0">
+                </div>
+                <div>
+                  <label>max_age_days (optional)</label>
+                  <input id="max_age_days" type="number" min="1" max="365">
+                </div>
+              </div>
+
+              <div class="row">
+                <div>
+                  <label>require_english</label>
+                  <select id="require_english">
+                    <option value="true">true</option>
+                    <option value="false">false</option>
+                  </select>
+                </div>
+                <div>
+                  <label>english_max_non_ascii_ratio</label>
+                  <input id="english_max_non_ascii_ratio" type="number" step="0.01" min="0" max="1">
+                </div>
+              </div>
+
+              <label>title_exclude_words (one per line)</label>
+              <textarea id="title_exclude_words"></textarea>
+
+              <div class="row">
+                <div>
+                  <label>title_must_contain (one per line)</label>
+                  <textarea id="title_must_contain"></textarea>
+                </div>
+                <div>
+                  <label>title_must_not_contain (one per line)</label>
+                  <textarea id="title_must_not_contain"></textarea>
+                </div>
+              </div>
+            </div>
+          </details>
+
+          <details>
+            <summary>
+              <div class="sum-left">
+                <b>Channel & ratio</b>
+                <span>Диапазоны подписчиков, пороги ratio, near-miss</span>
+              </div>
+              <div class="chev">⌄</div>
+            </summary>
+            <div class="section">
+              <div class="row">
+                <div>
+                  <label>min_subs (optional)</label>
+                  <input id="min_subs" type="number" min="0">
+                </div>
+                <div>
+                  <label>max_subs (optional)</label>
+                  <input id="max_subs" type="number" min="0">
+                </div>
+              </div>
+
+              <div class="row">
+                <div>
+                  <label>enable_mid_range (5k–50k)</label>
+                  <select id="enable_mid_range">
+                    <option value="true">true</option>
+                    <option value="false">false</option>
+                  </select>
+                </div>
+                <div>
+                  <label>subs_5k_50k_ratio_thr</label>
+                  <input id="subs_5k_50k_ratio_thr" type="number" step="0.1" min="0" max="100">
+                </div>
+              </div>
+
+              <div class="row3">
+                <div>
+                  <label>mid_range_min_subs</label>
+                  <input id="mid_range_min_subs" type="number" min="0">
+                </div>
+                <div>
+                  <label>mid_range_max_subs</label>
+                  <input id="mid_range_max_subs" type="number" min="0">
+                </div>
+                <div>
+                  <label>near_miss_factor</label>
+                  <input id="near_miss_factor" type="number" step="0.01" min="0" max="1">
+                </div>
+              </div>
+
+              <div class="row">
+                <div>
+                  <label>enable_big_range (100k+)</label>
+                  <select id="enable_big_range">
+                    <option value="true">true</option>
+                    <option value="false">false</option>
+                  </select>
+                </div>
+                <div>
+                  <label>subs_100k_plus_ratio_thr</label>
+                  <input id="subs_100k_plus_ratio_thr" type="number" step="0.1" min="0" max="100">
+                </div>
+              </div>
+
+              <div class="row">
+                <div>
+                  <label>big_range_min_subs</label>
+                  <input id="big_range_min_subs" type="number" min="0">
+                </div>
+                <div>
+                  <label>scoring_mode</label>
+                  <select id="scoring_mode">
+                    <option value="ratio_then_views_per_day">ratio_then_views_per_day</option>
+                    <option value="views_per_day_then_ratio">views_per_day_then_ratio</option>
+                    <option value="ratio_only">ratio_only</option>
+                    <option value="views_only">views_only</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </details>
+
+          <details>
+            <summary>
+              <div class="sum-left">
+                <b>Output</b>
+                <span>Сколько результатов показывать</span>
+              </div>
+              <div class="chev">⌄</div>
+            </summary>
+            <div class="section">
+              <div class="row">
+                <div>
+                  <label>max_final_results</label>
+                  <input id="max_final_results" type="number" min="1" max="200">
+                </div>
+                <div class="help">
+                  Совет: 25–60 обычно достаточно.
+                </div>
+              </div>
+            </div>
+          </details>
+
+          <div class="sp"></div>
+
+          <!-- Results -->
+          <details open>
+            <summary>
+              <div class="sum-left">
+                <b>Results</b>
+                <span>Выдача (кликабельные видео)</span>
+              </div>
+              <div class="chev">⌄</div>
+            </summary>
+            <div class="section">
+              <div id="hits" class="results"></div>
+            </div>
+          </details>
+
+          <details>
+            <summary>
+              <div class="sum-left">
+                <b>Debug</b>
+                <span>Почему что-то отсеялось + near-misses</span>
+              </div>
+              <div class="chev">⌄</div>
+            </summary>
+            <div class="section">
+              <pre id="debug"></pre>
+            </div>
+          </details>
+
+          <div class="footer-note">
+            Подсказка: если стало “слишком мало результатов” — сначала уменьшай <b>min_minutes</b> и/или повышай <b>max_results_per_query</b>.
+          </div>
+        </div>
       </div>
-      <div id="settings_status" class="muted"></div>
-    </div>
 
-    <div class="card">
-      <h2>Run</h2>
-      <div class="btnrow">
-        <button id="run_btn">Run</button>
-        <button id="reload_btn">Reload state</button>
-      </div>
-      <div id="run_status" class="muted"></div>
-
-      <h3 style="margin:12px 0 6px; font-size:14px;">Results</h3>
-      <div id="hits"></div>
-
-      <h3 style="margin:12px 0 6px; font-size:14px;">Debug</h3>
-      <pre id="debug" style="white-space: pre-wrap; font-size: 12px;"></pre>
     </div>
   </div>
 </body>

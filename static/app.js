@@ -36,18 +36,30 @@ function renderQueries(qs) {
 function renderHits(hits) {
   const el = document.getElementById("hits");
   el.innerHTML = "";
-  if (!hits?.length) { el.innerHTML = "<div class='muted'>Ничего не найдено.</div>"; return; }
+  if (!hits?.length) {
+    el.innerHTML = "<div class='help'>Ничего не найдено по текущим фильтрам.</div>";
+    return;
+  }
   for (const h of hits) {
     const div = document.createElement("div");
     div.className = "hit";
     div.innerHTML = `
       <div class="t">${h.title}</div>
-      <div class="m">${h.channel} — ${Number(h.subs).toLocaleString()} subs — ${Number(h.views).toLocaleString()} views
-        — ratio ${Number(h.ratio).toFixed(2)}× — ${h.minutes} min — ${h.ageDays}d</div>
-      <div><a href="${h.url}" target="_blank" rel="noopener">Open</a></div>`;
+      <div class="pillrow">
+        <span class="pill">${h.channel}</span>
+        <span class="pill">${Number(h.subs).toLocaleString()} subs</span>
+        <span class="pill">${Number(h.views).toLocaleString()} views</span>
+        <span class="pill">ratio ${Number(h.ratio).toFixed(2)}×</span>
+        <span class="pill">${h.minutes} min</span>
+        <span class="pill">${h.ageDays}d</span>
+      </div>
+      <div class="m">Published: ${h.publishedAt || "—"}</div>
+      <div><a href="${h.url}" target="_blank" rel="noopener">Open video →</a></div>
+    `;
     el.appendChild(div);
   }
 }
+
 
 function fillSettings(s) {
   setVal("days_back", s.days_back);
